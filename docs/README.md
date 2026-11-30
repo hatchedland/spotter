@@ -21,3 +21,4 @@ happened (results, surprises, what is still open).
 | [ai-provider.md](ai-provider.md) | The vision model: Google Gemini via `@ai-sdk/google`, keys, and keeping them private |
 | [form-check.md](form-check.md) | Filming a set: on-device pose tracking, measurements, key frames, the coaching call |
 | [split.md](split.md) | The owner's push / pull / legs split at `/split`, which replaced the Machines list |
+| [mobile.md](mobile.md) | Phone layout: bottom tabs, touch-safe 3D figure, split jump bar, touch targets |

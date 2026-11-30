@@ -2,7 +2,7 @@
 
 import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type RefObject } from "react";
 import type { Mesh } from "three";
 import type { MuscleTargets } from "@/lib/exercise/muscles";
 import type { RepPhase } from "@/lib/exercise/pose";
@@ -24,10 +24,29 @@ function CameraRig({ view, controls }: { view: CameraView; controls: RefObject<O
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     camera.position.set(...VIEWS[view]);
+    camera.lookAt(...TARGET);
     controls.current?.target.set(...TARGET);
     controls.current?.update();
   }, [camera, controls, view]);
   return null;
+}
+
+function subscribeCoarsePointer(onChange: () => void) {
+  const query = window.matchMedia("(pointer: coarse)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/**
+ * True on touch screens. Orbit controls claim every one-finger drag on the canvas, which blocks
+ * page scrolling on a phone, so touch users turn the figure with the view buttons instead.
+ */
+function useCoarsePointer(): boolean {
+  return useSyncExternalStore(
+    subscribeCoarsePointer,
+    () => window.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
 }
 
 /** A horizontal scan plane sweeping up and down the figure. */
@@ -68,6 +87,7 @@ export function ExerciseStage({
   onPhaseChange,
 }: ExerciseStageProps) {
   const colors = useSceneColors();
+  const coarsePointer = useCoarsePointer();
   const controls = useRef<OrbitControlsImpl>(null);
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
@@ -112,17 +132,18 @@ export function ExerciseStage({
         <Demonstrator motion={motion} muscles={muscles} colors={colors} controlRef={controlRef} onPhaseChange={onPhaseChange} />
         {scanning ? <ScanSweep color={colors.primary} /> : null}
 
-        <OrbitControls
-          ref={controls}
-          makeDefault
-          enabled={interactive}
-          enablePan={false}
-          minDistance={2}
-          maxDistance={6}
-          minPolarAngle={0.2}
-          maxPolarAngle={Math.PI / 2 - 0.05}
-          target={TARGET}
-        />
+        {interactive && !coarsePointer ? (
+          <OrbitControls
+            ref={controls}
+            makeDefault
+            enablePan={false}
+            minDistance={2}
+            maxDistance={6}
+            minPolarAngle={0.2}
+            maxPolarAngle={Math.PI / 2 - 0.05}
+            target={TARGET}
+          />
+        ) : null}
         <CameraRig view={view} controls={controls} />
       </Canvas>
     </div>

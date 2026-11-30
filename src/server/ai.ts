@@ -42,15 +42,17 @@ const PATTERN_GUIDE = PATTERN_LIST.map(
   (p) => `- ${p.id}: ${p.name} (also called ${p.aliases.join(", ")}). ${p.summary}`,
 ).join("\n");
 
-const IDENTIFY_INSTRUCTIONS = `You identify gym machines from photos for people who have never used them.
-Map the machine to the closest movement pattern from this list:
+const IDENTIFY_INSTRUCTIONS = `You identify gym equipment from photos for people who have never used it.
+Map the equipment to the closest movement pattern from this list:
 ${PATTERN_GUIDE}
 
 Rules:
 - If the photo does not show gym equipment, set isGymEquipment to false and pattern to "unsupported".
-- If it is gym equipment but no pattern fits (free weights, cardio machines, racks without a cable), use "unsupported" and still name the equipment.
+- Free weights count. A barbell on an incline bench is incline_bench_press, a squat rack with a barbell is barbell_squat, dumbbells by an incline bench are incline_dumbbell_press, and loose dumbbells are lateral_raise with the other dumbbell patterns in alternatives.
+- A high pulley with a rope attachment is straight_arm_pulldown, with triceps_pushdown and overhead_triceps_extension in alternatives.
+- If it is gym equipment but no pattern fits (cardio machines, plate racks, mats), use "unsupported" and still name the equipment.
 - Multi-station machines: pick the station most prominent in the photo, and list the others in alternatives.
-- machineNotes must describe what is visible on this specific machine (pin positions, levers, seat height markings, pad positions). Never invent features you cannot see. Return an empty list if nothing machine-specific is visible.
+- machineNotes must describe what is visible on this specific equipment (pin positions, levers, seat height markings, pad positions, bench angle, weight markings). Never invent features you cannot see. Return an empty list if nothing machine-specific is visible.
 - Use plain language a beginner understands. No jargon without explanation.`;
 
 export async function identifyMachine(imageDataUrl: string): Promise<Identification> {

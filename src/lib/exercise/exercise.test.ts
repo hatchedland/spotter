@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MUSCLES, MUSCLE_LABELS, muscleRole } from "./muscles";
-import { getPattern, isPatternId, PATTERN_IDS, PATTERN_LIST } from "./patterns";
+import { getPattern, isPatternId, PATTERN_IDS, PATTERN_LIST, variationMotion } from "./patterns";
 import {
+  ankleLift,
   BODY,
   definePose,
   easeInOutSine,
@@ -40,6 +41,16 @@ describe("pose maths", () => {
     expect(z).toBeLessThan(0);
   });
 
+  it("lifts the body onto the balls of the feet in a heel raise", () => {
+    const [restY, restZ] = groundedPelvis(NEUTRAL_POSE);
+    const [y, z] = groundedPelvis(definePose({ ankleFlex: 35 }));
+    expect(y - restY).toBeGreaterThan(0.06);
+    expect(y - restY).toBeLessThan(0.12);
+    expect(z).toBeGreaterThan(restZ);
+    expect(ankleLift(0)).toEqual([BODY.ankleHeight, 0]);
+    expect(ankleLift(-20)).toEqual([BODY.ankleHeight, 0]);
+  });
+
   it("walks through the rep phases in order", () => {
     const tempo = { lift: 1, hold: 1, lower: 2, rest: 1 };
     expect(tempoDuration(tempo)).toBe(5);
@@ -66,6 +77,17 @@ describe("pattern catalogue", () => {
       const rises = pattern.analysis.end > pattern.analysis.start;
       expect(rises ? "increase" : "decrease").toBe(pattern.analysis.liftDirection);
     }
+  });
+
+  it("resolves variations, falling back to the pattern's own motion", () => {
+    const pulldown = getPattern("lat_pulldown");
+    expect(pulldown.variations?.map((v) => v.id)).toEqual(["wide", "close_neutral", "underhand"]);
+    expect(variationMotion(pulldown, "wide").start).toEqual(pulldown.start);
+    const close = variationMotion(pulldown, "close_neutral");
+    expect(close.scene.grip).toBe("handles");
+    expect(close.scene.cable).toEqual(pulldown.scene.cable);
+    expect(variationMotion(pulldown, "nope").end).toEqual(pulldown.end);
+    expect(variationMotion(getPattern("leg_press")).scene).toBe(getPattern("leg_press").scene);
   });
 
   it("guards pattern ids", () => {

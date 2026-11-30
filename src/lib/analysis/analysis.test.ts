@@ -167,6 +167,21 @@ describe("measureSignal", () => {
     expect(measureSignal({ ...frame, image }, "thigh_spread").value).toBeNaN();
   });
 
+  it("measures the ankle angle from knee, ankle and toes", () => {
+    const [frame] = elbowFrames([90]);
+    const world = [...frame.world!];
+    world[LM.leftKnee] = p(0.1, -0.45);
+    world[LM.leftAnkle] = p(0.1, -0.9);
+    world[LM.leftFootIndex] = p(0.28, -0.9);
+    world[LM.rightKnee] = p(-0.1, -0.45);
+    world[LM.rightAnkle] = p(-0.1, -0.9);
+    world[LM.rightFootIndex] = p(-0.1, -1.08);
+    const sample = measureSignal({ ...frame, world }, "ankle");
+    expect(sample.value).toBeCloseTo(90);
+    expect(sample.sideDiff).toBeCloseTo(-90);
+    expect(signalLandmarks("ankle")).toContain(LM.leftFootIndex);
+  });
+
   it("measures wrist gap relative to shoulder width", () => {
     const [frame] = elbowFrames([180]);
     expect(measureSignal(frame, "wrist_gap").value).toBeCloseTo(1);

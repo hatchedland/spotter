@@ -34,8 +34,11 @@ These override the global Codebase Standards where they conflict.
 - API routes live under `/api/v1/`, validate input with Zod (`src/lib/schemas.ts`) and return
   `{ error, code }` with a real HTTP status on failure. Routes that call the AI model check
   `rateLimit()` (`src/server/rate-limit.ts`) before reading the body.
-- Pure logic (`src/lib/exercise`, `src/lib/analysis`, `src/lib/rate-limit.ts`) is unit-tested with Vitest; keep coverage ≥ 80%.
+- Pure logic (`src/lib/exercise`, `src/lib/analysis`, `src/lib/split`, `src/lib/rate-limit.ts`) is unit-tested with Vitest; keep coverage ≥ 80%.
   Run `npm run typecheck && npm run lint && npm test` before committing.
+- Movement patterns live in `src/lib/exercise/patterns.ts`. A barbell keeps a fixed grip width, so check new
+  barbell poses for hand drift through the rep. Grip variations go in a pattern's `variations`.
+- The owner's split is data in `src/lib/split/split.ts`; every exercise in it links to a 3D guide.
 - No `any`. Hooks before conditional returns. Ref-holding props end in `Ref` (React Compiler lint).
 
 ## Design system
@@ -48,4 +51,6 @@ These override the global Codebase Standards where they conflict.
 - The 3D figure is an écorché built from Z-Anatomy by `tools/anatomy/build_figure.py` into
   `public/models/ecorche.glb`. Rebuild and verification steps are in `docs/anatomy-figure.md`.
 - Every animation respects `prefers-reduced-motion` and has a visible pause control.
+- Phones (below `sm`) navigate with the bottom tab bar in `site-header.tsx`. Touch screens get no orbit controls on
+  the 3D figure, so the page scrolls; they turn it with the Front / Side / Back buttons.
 - Touch targets are at least 44px. Every state (empty, loading, error, success) has written copy.

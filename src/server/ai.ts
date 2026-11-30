@@ -3,8 +3,11 @@ import { google } from "@ai-sdk/google";
 import { APICallError, generateText, NoObjectGeneratedError, Output } from "ai";
 import { PATTERN_LIST, getPattern } from "@/lib/exercise/patterns";
 import {
+  exerciseIdentificationSchema,
   identificationSchema,
   reviewSchema,
+  type ExerciseIdentification,
+  type ExerciseIdentifyRequest,
   type Identification,
   type ReviewRequest,
   type Review,
@@ -72,6 +75,53 @@ export async function identifyMachine(imageDataUrl: string): Promise<Identificat
         },
       ],
     });
+    return output;
+  } catch (error) {
+    throw toAiFailure(error);
+  }
+}
+
+const EXERCISE_GUIDE = PATTERN_LIST.map((p) => {
+  const variations = p.variations?.length
+    ? ` Variations: ${p.variations.map((v) => `${v.id} (${v.name}: ${v.how})`).join("; ")}.`
+    : "";
+  return `- ${p.id}: ${p.name} (also called ${p.aliases.join(", ")}). ${p.summary}${variations}`;
+}).join("\n");
+
+const EXERCISE_INSTRUCTIONS = `You identify which exercise a person is doing from still frames of one set filmed in a gym.
+The frames come from early, middle and late in the set, so together they show the movement.
+Choose from this list:
+${EXERCISE_GUIDE}
+
+Rules:
+- Judge from the body's movement between frames and the equipment in use (bar, handles, rope, dumbbells, bench angle, seat, pads).
+- If the exercise lists variations, set variation to the matching variation id; otherwise null.
+- If no exercise in the list matches, use "unsupported".
+- The candidates in the request come from simple on-device measurements. Treat them as hints, not answers.
+- Use "high" confidence only when the equipment and movement are both clearly visible.`;
+
+export async function identifyExercise({ frames, candidates }: ExerciseIdentifyRequest): Promise<ExerciseIdentification> {
+  try {
+    const { output } = await generateText({
+      model: VISION_MODEL,
+      instructions: EXERCISE_INSTRUCTIONS,
+      output: Output.object({ schema: exerciseIdentificationSchema }),
+      timeout: TIMEOUT_MS,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `Which exercise is this? On-device candidates: ${candidates.join(", ") || "none"}.` },
+            ...frames.map((image) => ({ type: "file" as const, mediaType: "image", data: image })),
+          ],
+        },
+      ],
+    });
+    // Drop a variation the pattern doesn't have rather than passing an unknown id on.
+    if (output.pattern !== "unsupported" && output.variation !== null) {
+      const known = getPattern(output.pattern).variations?.some((v) => v.id === output.variation);
+      if (!known) return { ...output, variation: null };
+    }
     return output;
   } catch (error) {
     throw toAiFailure(error);

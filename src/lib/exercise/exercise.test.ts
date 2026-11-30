@@ -12,7 +12,7 @@ import {
   sampleRep,
   tempoDuration,
 } from "./pose";
-import { identificationSchema, imageDataUrlSchema, reviewRequestSchema } from "@/lib/schemas";
+import { exerciseIdentificationSchema, exerciseIdentifyRequestSchema, identificationSchema, imageDataUrlSchema, reviewRequestSchema } from "@/lib/schemas";
 
 describe("pose maths", () => {
   it("interpolates and clamps", () => {
@@ -128,6 +128,14 @@ describe("API schemas", () => {
     };
     expect(identificationSchema.safeParse(valid).success).toBe(true);
     expect(identificationSchema.safeParse({ ...valid, pattern: "bench_press" }).success).toBe(false);
+  });
+
+  it("validates exercise identification in both directions", () => {
+    const valid = { pattern: "lat_pulldown", variation: "close_neutral", confidence: "medium", alternatives: ["seated_row"] };
+    expect(exerciseIdentificationSchema.safeParse(valid).success).toBe(true);
+    expect(exerciseIdentificationSchema.safeParse({ ...valid, pattern: "bench_press" }).success).toBe(false);
+    expect(exerciseIdentifyRequestSchema.safeParse({ frames: [], candidates: [] }).success).toBe(false);
+    expect(exerciseIdentifyRequestSchema.safeParse({ frames: [tinyJpeg], candidates: ["calf_raise"] }).success).toBe(true);
   });
 
   it("requires at least one frame for a review", () => {

@@ -40,6 +40,29 @@ export type Identification = z.infer<typeof identificationSchema>;
 
 export type IdentifyResponse = Identification;
 
+/* ---------- POST /api/v1/exercises/identify ---------- */
+
+export const exerciseIdentifyRequestSchema = z.object({
+  /** Plain frames from early, middle and late in the set. */
+  frames: z.array(imageDataUrlSchema).min(1).max(3),
+  /** On-device shortlist, best first. A hint only. */
+  candidates: z.array(z.enum(PATTERN_IDS)).max(3),
+});
+export type ExerciseIdentifyRequest = z.infer<typeof exerciseIdentifyRequestSchema>;
+
+export const exerciseIdentificationSchema = z.object({
+  pattern: z
+    .enum([...PATTERN_IDS, "unsupported"])
+    .describe("The exercise being performed, or 'unsupported' if none in the list matches."),
+  variation: z
+    .string()
+    .nullable()
+    .describe("The variation id when the exercise lists variations (for example a grip), otherwise null."),
+  confidence: z.enum(["high", "medium", "low"]),
+  alternatives: z.array(z.enum(PATTERN_IDS)).max(2).describe("Other exercises it could be, most likely first."),
+});
+export type ExerciseIdentification = z.infer<typeof exerciseIdentificationSchema>;
+
 /* ---------- POST /api/v1/form-reviews ---------- */
 
 export const repMetricSchema = z.object({

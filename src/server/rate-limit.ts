@@ -7,6 +7,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** Per-IP limits on the routes that call the paid AI model. */
 const limiters = {
   identify: new RateLimiter({ limit: 20, windowMs: HOUR_MS }),
+  exercise: new RateLimiter({ limit: 20, windowMs: HOUR_MS }),
   review: new RateLimiter({ limit: 10, windowMs: HOUR_MS }),
 } as const;
 

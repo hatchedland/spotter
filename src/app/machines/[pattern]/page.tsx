@@ -23,8 +23,8 @@ export default async function MachinePage({ params }: PageProps<"/machines/[patt
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-8 sm:py-12">
       <header>
-        <Link href="/machines" className="text-small font-medium text-steel hover:text-ink">
-          All machines
+        <Link href="/split" className="text-small font-medium text-steel hover:text-ink">
+          My split
         </Link>
         <h1 className="mt-2 font-display text-h1 font-bold">{pattern.name}</h1>
         <p className="mt-3 max-w-prose text-steel">{pattern.summary}</p>

@@ -20,6 +20,8 @@ export interface Pose {
   /** Thigh moved out to the side. */
   hipAbd: number;
   kneeFlex: number;
+  /** Ankle plantarflexion: positive points the toes down and lifts the heel. */
+  ankleFlex: number;
 }
 
 export const NEUTRAL_POSE: Pose = {
@@ -32,6 +34,7 @@ export const NEUTRAL_POSE: Pose = {
   hipFlex: 0,
   hipAbd: 0,
   kneeFlex: 0,
+  ankleFlex: 0,
 };
 
 export function definePose(partial: Partial<Pose>): Pose {
@@ -58,6 +61,7 @@ export const BODY = {
   thigh: 0.45,
   shin: 0.45,
   ankleHeight: 0.07,
+  footLength: 0.14,
   hipHalfWidth: 0.1,
   torso: 0.5,
   torsoBase: 0.06,
@@ -74,17 +78,31 @@ export interface LegDims {
   thigh: number;
   shin: number;
   ankleHeight: number;
+  /** Ankle joint to the ball of the foot, measured along the floor. Defaults to `BODY.footLength`. */
+  footLength?: number;
+}
+
+/**
+ * Where the ankle joint sits when the heel lifts by `ankleFlex`, pivoting on the ball of the foot.
+ * Returns [y, z] relative to the point on the floor under the ankle at rest.
+ */
+export function ankleLift(ankleFlex: number, dims: LegDims = BODY): [number, number] {
+  const a = toRad(Math.max(0, ankleFlex));
+  const h = dims.ankleHeight;
+  const l = dims.footLength ?? BODY.footLength;
+  return [h * Math.cos(a) + l * Math.sin(a), l - l * Math.cos(a) + h * Math.sin(a)];
 }
 
 /**
  * Pelvis position that keeps both feet planted at the origin for a standing pose.
- * Returns [y, z] for the pelvis (hip joint centre).
+ * Returns [y, z] for the pelvis (hip joint centre). A heel raise pivots on the ball of the foot.
  */
 export function groundedPelvis(pose: Pose, dims: LegDims = BODY): [number, number] {
   const h = toRad(pose.hipFlex);
   const shinAngle = toRad(pose.hipFlex - pose.kneeFlex);
-  const y = dims.thigh * Math.cos(h) + dims.shin * Math.cos(shinAngle) + dims.ankleHeight;
-  const z = -(dims.thigh * Math.sin(h) + dims.shin * Math.sin(shinAngle));
+  const [ankleY, ankleZ] = ankleLift(pose.ankleFlex, dims);
+  const y = dims.thigh * Math.cos(h) + dims.shin * Math.cos(shinAngle) + ankleY;
+  const z = ankleZ - (dims.thigh * Math.sin(h) + dims.shin * Math.sin(shinAngle));
   return [y, z];
 }
 

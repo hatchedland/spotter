@@ -39,6 +39,10 @@ const CHAINS: Partial<Record<TrackedSignal, Record<Side, [number, number, number
     left: [LM.leftHip, LM.leftShoulder, LM.leftElbow],
     right: [LM.rightHip, LM.rightShoulder, LM.rightElbow],
   },
+  ankle: {
+    left: [LM.leftKnee, LM.leftAnkle, LM.leftFootIndex],
+    right: [LM.rightKnee, LM.rightAnkle, LM.rightFootIndex],
+  },
 };
 
 function chainVisibility(image: readonly ImagePoint[], chain: readonly number[]): number {

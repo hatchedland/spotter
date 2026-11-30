@@ -34,6 +34,11 @@ interface DemonstratorProps {
 }
 
 const UP = new Vector3(0, 1, 0);
+/** Olympic bar length and where the plates sit from its centre, in metres. */
+const BARBELL_LENGTH = 2.2;
+const PLATE_OFFSET = 0.8;
+/** Smaller than a 20 kg plate so the bar path stays visible from the side. */
+const PLATE_RADIUS = 0.16;
 
 /** Stretches a unit-height cylinder mesh between two points. */
 function placeBetween(mesh: Mesh, a: Vector3, b: Vector3, extend = 0) {
@@ -70,6 +75,10 @@ export function Demonstrator({ motion, muscles, colors, controlRef, onPhaseChang
   const barRef = useRef<Mesh>(null);
   const cableARef = useRef<Mesh>(null);
   const cableBRef = useRef<Mesh>(null);
+  const ropeARef = useRef<Mesh>(null);
+  const ropeBRef = useRef<Mesh>(null);
+  const plateARef = useRef<Group>(null);
+  const plateBRef = useRef<Group>(null);
   const padsRef = useRef<PadsHandle | null>(null);
   const clockRef = useRef(0);
   const lastPhaseRef = useRef<RepPhase | null>(null);
@@ -77,7 +86,16 @@ export function Demonstrator({ motion, muscles, colors, controlRef, onPhaseChang
   const { scene } = motion;
   const footOnPlate = scene.legPad === "footplate";
   const scratch = useMemo(
-    () => ({ a: new Vector3(), b: new Vector3(), mid: new Vector3(), m: new Matrix4(), inv: new Matrix4() }),
+    () => ({
+      a: new Vector3(),
+      b: new Vector3(),
+      mid: new Vector3(),
+      dir: new Vector3(),
+      knot: new Vector3(),
+      anchor: new Vector3(),
+      m: new Matrix4(),
+      inv: new Matrix4(),
+    }),
     [],
   );
 
@@ -124,9 +142,31 @@ export function Demonstrator({ motion, muscles, colors, controlRef, onPhaseChang
     const b = grip(-1, scratch.b);
     scratch.mid.copy(a).add(b).multiplyScalar(0.5);
 
-    if (barRef.current) placeBetween(barRef.current, a, b, scene.rails ? 0.55 : 0.2);
-    if (scene.cable.length === 1 && cableARef.current) {
-      placeBetween(cableARef.current, scratch.mid, new Vector3(...scene.cable[0]));
+    const barbell = scene.implement === "barbell";
+    const gripWidth = a.distanceTo(b);
+    if (barRef.current) {
+      const extend = barbell ? Math.max(0.2, (BARBELL_LENGTH - gripWidth) / 2) : scene.rails ? 0.55 : 0.2;
+      placeBetween(barRef.current, a, b, extend);
+    }
+    if (barbell && gripWidth > 0) {
+      scratch.dir.subVectors(a, b).normalize();
+      for (const [ref, side] of [[plateARef, 1], [plateBRef, -1]] as const) {
+        const plate = ref.current;
+        if (!plate) continue;
+        plate.position.copy(scratch.mid).addScaledVector(scratch.dir, side * PLATE_OFFSET);
+        plate.quaternion.setFromUnitVectors(UP, scratch.dir);
+      }
+    }
+
+    if (scene.grip === "rope" && scene.cable.length === 1) {
+      // Both rope ends meet at a knot a little way up the cable.
+      scratch.anchor.set(...scene.cable[0]);
+      scratch.knot.subVectors(scratch.anchor, scratch.mid).normalize().multiplyScalar(0.2).add(scratch.mid);
+      if (ropeARef.current) placeBetween(ropeARef.current, a, scratch.knot);
+      if (ropeBRef.current) placeBetween(ropeBRef.current, b, scratch.knot);
+      if (cableARef.current) placeBetween(cableARef.current, scratch.knot, scratch.anchor);
+    } else if (scene.cable.length === 1 && cableARef.current) {
+      placeBetween(cableARef.current, scratch.mid, scratch.anchor.set(...scene.cable[0]));
     } else if (scene.cable.length === 2 && cableARef.current && cableBRef.current) {
       placeBetween(cableARef.current, a, new Vector3(...scene.cable[0]));
       placeBetween(cableBRef.current, b, new Vector3(...scene.cable[1]));
@@ -134,6 +174,7 @@ export function Demonstrator({ motion, muscles, colors, controlRef, onPhaseChang
   });
 
   const metalMat = <meshStandardMaterial color={colors.metal} roughness={0.35} metalness={0.6} />;
+  const ropeGeometry = <cylinderGeometry args={[0.011, 0.011, 1, 8]} />;
   const padMat = <meshStandardMaterial color={colors.pad} roughness={0.9} />;
   const procedural = <ProceduralBody bodyRef={bodyRef} muscles={muscles} colors={colors} footOnPlate={footOnPlate} />;
 
@@ -153,6 +194,29 @@ export function Demonstrator({ motion, muscles, colors, controlRef, onPhaseChang
           {metalMat}
         </mesh>
       ) : null}
+      {scene.grip === "rope" ? (
+        <>
+          <mesh ref={ropeARef} castShadow>
+            {ropeGeometry}
+            {padMat}
+          </mesh>
+          <mesh ref={ropeBRef} castShadow>
+            {ropeGeometry}
+            {padMat}
+          </mesh>
+        </>
+      ) : null}
+      {scene.implement === "barbell" ? (
+        <>
+          {/* Each plate's collar sits on the inner side, toward the hands. */}
+          <group ref={plateARef}>
+            <Plate collar={-1} metalMat={metalMat} padMat={padMat} />
+          </group>
+          <group ref={plateBRef}>
+            <Plate collar={1} metalMat={metalMat} padMat={padMat} />
+          </group>
+        </>
+      ) : null}
       {scene.cable.length > 1 ? (
         <mesh ref={cableBRef}>
           <cylinderGeometry args={[0.004, 0.004, 1, 6]} />
@@ -171,7 +235,55 @@ export function Demonstrator({ motion, muscles, colors, controlRef, onPhaseChang
   );
 }
 
-type PadJoint = "pelvis" | "torso" | "foot_L" | "thigh_L" | "thigh_R" | "shin_L" | "shin_R" | "hand_L" | "hand_R";
+type PadJoint = "pelvis" | "torso" | "chest" | "foot_L" | "thigh_L" | "thigh_R" | "shin_L" | "shin_R" | "hand_L" | "hand_R";
+
+/** The body joint each pad follows. The chest pad rides on the torso, in front of it. */
+const PAD_FRAME: Record<PadJoint, BodyJoint> = {
+  pelvis: "pelvis",
+  torso: "torso",
+  chest: "torso",
+  foot_L: "foot_L",
+  thigh_L: "thigh_L",
+  thigh_R: "thigh_R",
+  shin_L: "shin_L",
+  shin_R: "shin_R",
+  hand_L: "hand_L",
+  hand_R: "hand_R",
+};
+
+/** A weight plate centred on the bar axis (local y), with a collar on one face. */
+function Plate({ collar, metalMat, padMat }: { collar: 1 | -1; metalMat: ReactNode; padMat: ReactNode }) {
+  return (
+    <>
+      <mesh castShadow>
+        <cylinderGeometry args={[PLATE_RADIUS, PLATE_RADIUS, 0.05, 32]} />
+        {padMat}
+      </mesh>
+      <mesh position={[0, collar * 0.04, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 0.03, 16]} />
+        {metalMat}
+      </mesh>
+    </>
+  );
+}
+
+/** A dumbbell centred on its handle, with the handle along the hand's z axis (across the palm). */
+function Dumbbell({ metalMat, padMat }: { metalMat: ReactNode; padMat: ReactNode }) {
+  return (
+    <group rotation={[Math.PI / 2, 0, 0]}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.016, 0.016, 0.16, 10]} />
+        {metalMat}
+      </mesh>
+      {[1, -1].map((s) => (
+        <mesh key={s} position={[0, s * 0.1, 0]} castShadow>
+          <cylinderGeometry args={[0.055, 0.055, 0.05, 6]} />
+          {padMat}
+        </mesh>
+      ))}
+    </group>
+  );
+}
 
 /**
  * Seat, backrest, leg pads, footplate and handles. Each sits in a group whose matrix is set every
@@ -200,6 +312,7 @@ function Pads({
         const offsets: Record<PadJoint, [number, number, number]> = {
           pelvis: [0, -m.seatOffset - 0.035, 0.1],
           torso: [0, 0.3, m.backZ - 0.04],
+          chest: [0, 0.3, m.frontZ + 0.05],
           foot_L: [-m.hipHalfWidth, -m.ankleHeight - 0.005, 0.05],
           thigh_L: [(scene.legPad === "knees_outside" ? 1 : -1) * 0.1, -m.thigh * 0.84, 0],
           thigh_R: [(scene.legPad === "knees_outside" ? -1 : 1) * 0.1, -m.thigh * 0.84, 0],
@@ -209,7 +322,7 @@ function Pads({
           hand_R: [-m.gripOffset[0], m.gripOffset[1], m.gripOffset[2]],
         };
         for (const [joint, group] of groups) {
-          if (!body.frame(joint, frame)) continue;
+          if (!body.frame(PAD_FRAME[joint], frame)) continue;
           group.matrix.multiplyMatrices(toStage, frame).multiply(offset.makeTranslation(...offsets[joint]));
           group.matrixWorldNeedsUpdate = true;
         }
@@ -255,6 +368,15 @@ function Pads({
             </mesh>,
           )
         : null}
+      {scene.seat?.chestPad
+        ? pin(
+            "chest",
+            <mesh receiveShadow>
+              <boxGeometry args={[0.36, 0.5, 0.08]} />
+              {padMat}
+            </mesh>,
+          )
+        : null}
       {scene.legPad === "footplate"
         ? pin(
             "foot_L",
@@ -284,6 +406,11 @@ function Pads({
                 {padMat}
               </mesh>,
             ),
+          )
+        : null}
+      {scene.implement === "dumbbells"
+        ? (["hand_L", "hand_R"] as const).map((joint) =>
+            pin(joint, <Dumbbell metalMat={metalMat} padMat={padMat} />),
           )
         : null}
       {scene.grip === "handles"

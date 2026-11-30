@@ -137,7 +137,7 @@ export function FormResults({ pattern, clip, metrics, review, onRetry }: FormRes
                   key={r.index}
                   type="button"
                   onClick={() => jumpTo(r.startSec)}
-                  className="min-h-9 rounded-control bg-surface-sunk px-3 text-small font-medium"
+                  className="min-h-11 rounded-control bg-surface-sunk px-3 text-small font-medium"
                 >
                   Rep {r.index + 1}
                 </button>
@@ -237,7 +237,7 @@ function FixList({
             <button
               type="button"
               onClick={() => onJump(fix.timeSec ?? 0)}
-              className="mt-2 min-h-9 text-small font-semibold text-plate underline-offset-4 hover:underline"
+              className="mt-2 min-h-11 text-small font-semibold text-plate underline-offset-4 hover:underline"
             >
               Show me at {formatTime(fix.timeSec)}
             </button>

@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MUSCLE_LABELS, type MuscleTargets } from "@/lib/exercise/muscles";
-import type { MovementPattern } from "@/lib/exercise/patterns";
+import { variationMotion, type MovementPattern } from "@/lib/exercise/patterns";
 import type { RepPhase } from "@/lib/exercise/pose";
 import type { PlaybackControl } from "@/components/three/demonstrator";
 import type { CameraView } from "@/components/three/exercise-stage";
@@ -47,6 +47,9 @@ export function ExerciseDemo({ pattern, muscles = pattern.muscles }: ExerciseDem
     muscles.primary.some((m) => BACK_MUSCLES.has(m)) ? "back" : "front",
   );
   const sliderId = useId();
+  const [variationId, setVariationId] = useState(pattern.variations?.[0]?.id);
+  const variation = pattern.variations?.find((v) => v.id === variationId);
+  const motion = useMemo(() => variationMotion(pattern, variationId), [pattern, variationId]);
 
   useEffect(() => {
     control.current.playing = playing;
@@ -67,18 +70,41 @@ export function ExerciseDemo({ pattern, muscles = pattern.muscles }: ExerciseDem
   return (
     <section aria-labelledby={`${sliderId}-title`} className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
       <div className="overflow-hidden rounded-panel bg-surface">
+        {pattern.variations && variation ? (
+          <div className="grid gap-2 border-b border-line px-4 py-3">
+            <div role="radiogroup" aria-label="Variation" className="flex flex-wrap gap-1 rounded-control bg-surface-sunk p-1">
+              {pattern.variations.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={v.id === variation.id}
+                  onClick={() => setVariationId(v.id)}
+                  className={`min-h-11 flex-1 rounded-[0.45rem] px-3 text-small font-medium whitespace-nowrap ${
+                    v.id === variation.id ? "bg-plate text-plate-ink shadow-sm" : "text-steel hover:text-ink"
+                  }`}
+                >
+                  {v.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-small text-steel" aria-live="polite">
+              {variation.how}
+            </p>
+          </div>
+        ) : null}
         <div className="aspect-[4/5] sm:aspect-square">
           <ExerciseStage
-            motion={pattern}
+            motion={motion}
             muscles={muscles}
             controlRef={control}
             view={view}
-            label={`3D figure demonstrating the ${pattern.name}, with the working muscles highlighted in blue.`}
+            label={`3D figure demonstrating the ${variation ? `${variation.name.toLowerCase()} ` : ""}${pattern.name}, with the working muscles highlighted in blue.`}
             onPhaseChange={setPhase}
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-t border-line px-4 py-3 sm:flex sm:flex-wrap">
           <button
             type="button"
             onClick={togglePlay}
@@ -97,10 +123,14 @@ export function ExerciseDemo({ pattern, muscles = pattern.muscles }: ExerciseDem
             step={0.01}
             value={playing ? 0 : scrub}
             onChange={(e) => onScrub(Number(e.target.value))}
-            className="h-11 min-w-32 flex-1 accent-plate"
+            className="h-11 w-full min-w-32 accent-plate sm:w-auto sm:flex-1"
             aria-valuetext={scrub < 0.1 ? "Start position" : scrub > 0.9 ? "End position" : `${Math.round(scrub * 100)}% of the rep`}
           />
-          <div role="radiogroup" aria-label="Camera angle" className="flex rounded-control bg-surface-sunk p-1">
+          <div
+            role="radiogroup"
+            aria-label="Camera angle"
+            className="col-span-2 grid grid-cols-3 rounded-control bg-surface-sunk p-1 sm:flex"
+          >
             {(["front", "side", "back"] as const).map((v) => (
               <button
                 key={v}
@@ -108,7 +138,7 @@ export function ExerciseDemo({ pattern, muscles = pattern.muscles }: ExerciseDem
                 role="radio"
                 aria-checked={view === v}
                 onClick={() => setView(v)}
-                className={`min-h-9 rounded-[0.45rem] px-3 text-small font-medium capitalize ${
+                className={`min-h-11 rounded-[0.45rem] px-3 text-small font-medium capitalize ${
                   view === v ? "bg-surface text-ink shadow-sm" : "text-steel"
                 }`}
               >

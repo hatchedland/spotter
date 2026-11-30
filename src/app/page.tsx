@@ -62,8 +62,8 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
         <h2 className="font-display text-h2 font-bold">Your video stays on your phone</h2>
         <p className="mt-3 max-w-prose text-steel">
-          Movement tracking runs in your browser. For coaching, Spotter sends three still frames and the joint
-          measurements, never the video itself. Spotter does not save your photos, frames or results.
+          Movement tracking runs in your browser. To name the exercise and coach you, Spotter sends a few still
+          frames and the joint measurements, never the video itself. Spotter does not save your photos, frames or results.
         </p>
       </section>
     </>

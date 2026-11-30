@@ -73,7 +73,7 @@ export function ProceduralBody({
           root.position.set(0, pelvisY, pelvisZ);
           root.rotation.x = rad(pose.rootPitch);
           torso.rotation.x = rad(pose.torsoPitch);
-          const flatFoot = -(rad(pose.rootPitch) - rad(pose.hipFlex) + rad(pose.kneeFlex));
+          const flatFoot = -(rad(pose.rootPitch) - rad(pose.hipFlex) + rad(pose.kneeFlex)) + rad(pose.ankleFlex);
           const sides: readonly [Side, JointRef, JointRef, JointRef, JointRef, JointRef][] = [
             [1, lShoulderRef, lElbowRef, lHipRef, lKneeRef, lAnkleRef],
             [-1, rShoulderRef, rElbowRef, rHipRef, rKneeRef, rAnkleRef],

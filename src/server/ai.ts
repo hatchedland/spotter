@@ -3,8 +3,11 @@ import { google } from "@ai-sdk/google";
 import { APICallError, generateText, NoObjectGeneratedError, Output } from "ai";
 import { PATTERN_LIST, getPattern } from "@/lib/exercise/patterns";
 import {
+  exerciseIdentificationSchema,
   identificationSchema,
   reviewSchema,
+  type ExerciseIdentification,
+  type ExerciseIdentifyRequest,
   type Identification,
   type ReviewRequest,
   type Review,
@@ -42,15 +45,17 @@ const PATTERN_GUIDE = PATTERN_LIST.map(
   (p) => `- ${p.id}: ${p.name} (also called ${p.aliases.join(", ")}). ${p.summary}`,
 ).join("\n");
 
-const IDENTIFY_INSTRUCTIONS = `You identify gym machines from photos for people who have never used them.
-Map the machine to the closest movement pattern from this list:
+const IDENTIFY_INSTRUCTIONS = `You identify gym equipment from photos for people who have never used it.
+Map the equipment to the closest movement pattern from this list:
 ${PATTERN_GUIDE}
 
 Rules:
 - If the photo does not show gym equipment, set isGymEquipment to false and pattern to "unsupported".
-- If it is gym equipment but no pattern fits (free weights, cardio machines, racks without a cable), use "unsupported" and still name the equipment.
+- Free weights count. A barbell on an incline bench is incline_bench_press, a squat rack with a barbell is barbell_squat, dumbbells by an incline bench are incline_dumbbell_press, and loose dumbbells are lateral_raise with the other dumbbell patterns in alternatives.
+- A high pulley with a rope attachment is straight_arm_pulldown, with triceps_pushdown and overhead_triceps_extension in alternatives.
+- If it is gym equipment but no pattern fits (cardio machines, plate racks, mats), use "unsupported" and still name the equipment.
 - Multi-station machines: pick the station most prominent in the photo, and list the others in alternatives.
-- machineNotes must describe what is visible on this specific machine (pin positions, levers, seat height markings, pad positions). Never invent features you cannot see. Return an empty list if nothing machine-specific is visible.
+- machineNotes must describe what is visible on this specific equipment (pin positions, levers, seat height markings, pad positions, bench angle, weight markings). Never invent features you cannot see. Return an empty list if nothing machine-specific is visible.
 - Use plain language a beginner understands. No jargon without explanation.`;
 
 export async function identifyMachine(imageDataUrl: string): Promise<Identification> {
@@ -70,6 +75,53 @@ export async function identifyMachine(imageDataUrl: string): Promise<Identificat
         },
       ],
     });
+    return output;
+  } catch (error) {
+    throw toAiFailure(error);
+  }
+}
+
+const EXERCISE_GUIDE = PATTERN_LIST.map((p) => {
+  const variations = p.variations?.length
+    ? ` Variations: ${p.variations.map((v) => `${v.id} (${v.name}: ${v.how})`).join("; ")}.`
+    : "";
+  return `- ${p.id}: ${p.name} (also called ${p.aliases.join(", ")}). ${p.summary}${variations}`;
+}).join("\n");
+
+const EXERCISE_INSTRUCTIONS = `You identify which exercise a person is doing from still frames of one set filmed in a gym.
+The frames come from early, middle and late in the set, so together they show the movement.
+Choose from this list:
+${EXERCISE_GUIDE}
+
+Rules:
+- Judge from the body's movement between frames and the equipment in use (bar, handles, rope, dumbbells, bench angle, seat, pads).
+- If the exercise lists variations, set variation to the matching variation id; otherwise null.
+- If no exercise in the list matches, use "unsupported".
+- The candidates in the request come from simple on-device measurements. Treat them as hints, not answers.
+- Use "high" confidence only when the equipment and movement are both clearly visible.`;
+
+export async function identifyExercise({ frames, candidates }: ExerciseIdentifyRequest): Promise<ExerciseIdentification> {
+  try {
+    const { output } = await generateText({
+      model: VISION_MODEL,
+      instructions: EXERCISE_INSTRUCTIONS,
+      output: Output.object({ schema: exerciseIdentificationSchema }),
+      timeout: TIMEOUT_MS,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `Which exercise is this? On-device candidates: ${candidates.join(", ") || "none"}.` },
+            ...frames.map((image) => ({ type: "file" as const, mediaType: "image", data: image })),
+          ],
+        },
+      ],
+    });
+    // Drop a variation the pattern doesn't have rather than passing an unknown id on.
+    if (output.pattern !== "unsupported" && output.variation !== null) {
+      const known = getPattern(output.pattern).variations?.some((v) => v.id === output.variation);
+      if (!known) return { ...output, variation: null };
+    }
     return output;
   } catch (error) {
     throw toAiFailure(error);

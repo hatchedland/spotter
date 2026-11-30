@@ -18,7 +18,7 @@ export function ExerciseGuide({ pattern, muscles, machineNotes = [] }: ExerciseG
       <div className="grid gap-10 md:grid-cols-2">
         <section aria-labelledby="setup-title">
           <h2 id="setup-title" className="font-display text-h2 font-bold">
-            Set up the machine
+            Set up
           </h2>
           <ol className="mt-4 grid gap-3">
             {pattern.setup.map((step, i) => (
@@ -32,7 +32,7 @@ export function ExerciseGuide({ pattern, muscles, machineNotes = [] }: ExerciseG
           </ol>
           {machineNotes.length ? (
             <div className="mt-6 rounded-control bg-plate-wash px-4 py-3">
-              <h3 className="font-semibold">On the machine in your photo</h3>
+              <h3 className="font-semibold">On the equipment in your photo</h3>
               <ul className="mt-2 grid list-disc gap-1 pl-5">
                 {machineNotes.map((note) => (
                   <li key={note}>{note}</li>

@@ -10,6 +10,8 @@ export interface BodyMetrics extends LegDims {
   seatOffset: number;
   /** Distance from the spine pivot to the surface of the back (negative z, in torso space). */
   backZ: number;
+  /** Distance from the spine pivot to the front of the chest (positive z, in torso space). */
+  frontZ: number;
   hipHalfWidth: number;
   /** Where the hand holds a handle, relative to the hand joint in the aligned hand frame (left side). */
   gripOffset: readonly [number, number, number];
@@ -41,6 +43,7 @@ export const PROCEDURAL_METRICS: BodyMetrics = {
   ankleHeight: 0.07,
   seatOffset: 0.06,
   backZ: -0.1,
+  frontZ: 0.12,
   hipHalfWidth: 0.1,
   gripOffset: [0, -0.03, 0],
 };
@@ -69,7 +72,7 @@ const fromEuler = (x: number, y: number, z: number, order: "XYZ" | "ZXY" | "XZY"
 export function alignedRotations(pose: Pose, footOnPlate: boolean): AlignedRotations {
   const hips = fromEuler(rad(pose.rootPitch), 0, 0);
   const spine = hips.clone().multiply(fromEuler(rad(pose.torsoPitch), 0, 0));
-  const flatFoot = -(rad(pose.rootPitch) - rad(pose.hipFlex) + rad(pose.kneeFlex));
+  const flatFoot = -(rad(pose.rootPitch) - rad(pose.hipFlex) + rad(pose.kneeFlex)) + rad(pose.ankleFlex);
 
   const out: AlignedRotations = {
     hips,

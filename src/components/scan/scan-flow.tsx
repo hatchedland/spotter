@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ExerciseGuide } from "@/components/guide/exercise-guide";
-import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { ApiRequestError, identifyMachine } from "@/lib/client/api";
 import { photoToDataUrl } from "@/lib/client/image";
@@ -74,12 +73,7 @@ export function ScanFlow() {
           <p className="mx-auto max-w-md text-steel">
             Stand back far enough to fit the whole machine in the photo, including the seat, pads and handles.
           </p>
-          <div className="flex flex-col items-center gap-3">
-            {captureButton("Take a photo")}
-            <Link href="/machines" className={buttonClass("quiet")}>
-              Choose from the list instead
-            </Link>
-          </div>
+          <div className="flex flex-col items-center gap-3">{captureButton("Take a photo")}</div>
         </div>
       ) : null}
 
@@ -98,12 +92,7 @@ export function ScanFlow() {
           <Notice tone="error" title="We couldn't identify this machine">
             <p>{state.message}</p>
           </Notice>
-          <div className="flex flex-wrap gap-3">
-            {captureButton("Take another photo")}
-            <ButtonLink href="/machines" variant="secondary">
-              Choose from the list
-            </ButtonLink>
-          </div>
+          <div>{captureButton("Take another photo")}</div>
         </div>
       ) : null}
 
@@ -146,14 +135,9 @@ function ScanResult({
       <div className="grid gap-4">
         <PhotoThumb photo={photo} />
         <Notice tone="info" title={`This looks like: ${result.machineName}`}>
-          <p>We don&apos;t have a 3D guide for this equipment yet. Ask gym staff for a quick demo, or pick a similar machine from the list.</p>
+          <p>We don&apos;t have a 3D guide for this equipment yet. Ask gym staff for a quick demo.</p>
         </Notice>
-        <div className="flex flex-wrap gap-3">
-          {retake}
-          <ButtonLink href="/machines" variant="secondary">
-            Browse machines
-          </ButtonLink>
-        </div>
+        <div>{retake}</div>
       </div>
     );
   }

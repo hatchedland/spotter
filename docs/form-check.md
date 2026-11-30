@@ -56,3 +56,41 @@ full suite, coverage stays above 80%.
 - Cost of the extra frame: ~1,100 input tokens, about $0.0008 now, only on sets with a bad middle rep.
 - Not checked end to end with a filmed set; the selection logic is covered by unit tests and the
   request shape by the schema.
+
+### 2026-11-30: Detect the exercise automatically
+
+**Problem.** The lifter has to pick the exercise from a list of 23 before filming. Between sets,
+phone in hand, that's friction, and a wrong pick silently measures the wrong joint.
+
+**Plan.**
+1. **Optional choice.** The exercise select defaults to "Detect it for me", and recording works
+   without a choice. Picking one skips detection (and `?exercise=` still preselects).
+2. **On-device ranking** (`src/lib/analysis/classify.ts`, pure, unit-tested): run each pattern's
+   measurement over the tracked frames and score it by how well the reps match its expected
+   range and start position, and how well the hip angle matches its posture (seated, reclined,
+   standing, hinged). Gives a ranked shortlist at no cost.
+3. **AI identification.** `POST /api/v1/exercises/identify` takes three plain frames (25%, 50%,
+   75% of the clip) and the on-device top 3 as hints, and returns the pattern, the grip
+   variation when the pattern has variations, a confidence and up to two alternatives. One small
+   Gemini call; rate-limited like the other AI routes (20 per hour per IP).
+4. **Resolve.** Use the AI answer; if the call fails or says "unsupported", fall back to the
+   on-device top pick when it scores well; otherwise ask the lifter to choose, without re-uploading.
+5. **Confirm and correct.** Results open with "Looks like: Lat pulldown · close neutral" and a
+   Change select. Changing re-measures the same tracked clip and asks for a new review.
+
+**How we'll check it.**
+- Unit tests: ranking picks a standing elbow-flexion set over seated or knee patterns, ranks
+  patterns with no reps last, and returns nothing useful for an empty clip; the identification
+  schema rejects unknown patterns.
+- `npm run typecheck && npm run lint && npm test` pass.
+- Manual: film a set without choosing; check the detected name, then change it and see the
+  numbers and review update.
+
+**Result.** Built as planned: `src/lib/analysis/classify.ts`, `POST /api/v1/exercises/identify`
+(`src/server/ai.ts` `identifyExercise`, limiter `exercise` at 20/hour), and the reworked
+`form-check-flow.tsx` with a "Looks like … / Not right? Change it" bar above the results. An
+unknown variation id from the model is dropped server-side. The privacy copy on the form check
+and home page now says "a few still frames", since detection sends three more.
+`npm run typecheck && npm run lint && npm test` pass (70 tests); the route answers an invalid body
+with 422 `INVALID_REQUEST`. **Not yet checked:** a real filmed set end to end (detection
+accuracy, latency and the change-exercise path).

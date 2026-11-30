@@ -22,6 +22,8 @@ export const LM = {
   rightKnee: 26,
   leftAnkle: 27,
   rightAnkle: 28,
+  leftFootIndex: 31,
+  rightFootIndex: 32,
 } as const;
 
 const sub = (a: Point3, b: Point3): Point3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });

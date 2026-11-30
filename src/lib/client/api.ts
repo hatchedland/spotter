@@ -1,9 +1,12 @@
 import type { z } from "zod";
 import {
   apiErrorSchema,
+  exerciseIdentificationSchema,
   identificationSchema,
   reviewSchema,
   type ApiErrorCode,
+  type ExerciseIdentification,
+  type ExerciseIdentifyRequest,
   type IdentifyRequest,
   type IdentifyResponse,
   type ReviewRequest,
@@ -52,4 +55,8 @@ export function identifyMachine(body: IdentifyRequest, signal?: AbortSignal): Pr
 
 export function requestFormReview(body: ReviewRequest, signal?: AbortSignal): Promise<ReviewResponse> {
   return postJson("/api/v1/form-reviews", body, reviewSchema, signal);
+}
+
+export function identifyExercise(body: ExerciseIdentifyRequest, signal?: AbortSignal): Promise<ExerciseIdentification> {
+  return postJson("/api/v1/exercises/identify", body, exerciseIdentificationSchema, signal);
 }

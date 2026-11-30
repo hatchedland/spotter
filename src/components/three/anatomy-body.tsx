@@ -88,7 +88,7 @@ function buildRig(source: Object3D): Rig {
   const hipsRest = pos("hips");
 
   const meshes: Rig["meshes"] = [];
-  const boxes = new Map<string, { minY: number; minZ: number }>();
+  const boxes = new Map<string, { minY: number; minZ: number; maxZ: number }>();
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     obj.castShadow = true;
@@ -107,13 +107,14 @@ function buildRig(source: Object3D): Rig {
       box = obj.geometry.boundingBox?.clone().applyMatrix4(obj.matrixWorld);
     }
     if (box && Array.isArray(groups)) {
-      for (const g of groups) boxes.set(g, { minY: box.min.y, minZ: box.min.z });
+      for (const g of groups) boxes.set(g, { minY: box.min.y, minZ: box.min.z, maxZ: box.max.z });
     }
   });
 
   const thigh = pos("thigh_L").distanceTo(pos("shin_L"));
   const shin = pos("shin_L").distanceTo(pos("foot_L"));
   const glutes = boxes.get("glutes");
+  const chest = boxes.get("chest");
   const back = [boxes.get("upper_back"), boxes.get("lower_back"), boxes.get("lats")].filter(Boolean);
   const hand = pos("hand_L");
   const along = hand.clone().sub(pos("forearm_L")).normalize().multiplyScalar(0.075);
@@ -124,6 +125,7 @@ function buildRig(source: Object3D): Rig {
     ankleHeight: pos("foot_L").y,
     seatOffset: glutes ? hipsRest.y - glutes.minY : 0.09,
     backZ: back.length ? Math.min(...back.map((b) => b!.minZ)) - pos("spine").z : -0.12,
+    frontZ: chest ? chest.maxZ - pos("spine").z : 0.14,
     hipHalfWidth: Math.abs(pos("thigh_L").x - hipsRest.x),
     gripOffset: [along.x, along.y, along.z],
   };

@@ -20,7 +20,7 @@ export async function POST(request: Request): Promise<Response> {
       console.error("[identify]", error.message, error.cause);
       return error.kind === "bad_output"
         ? jsonError(502, "AI_BAD_OUTPUT", "We couldn't read that photo clearly. Try again with the whole machine in frame.")
-        : jsonError(503, "AI_UNAVAILABLE", "Machine recognition is unavailable right now. Pick your machine from the list instead.");
+        : jsonError(503, "AI_UNAVAILABLE", "Machine recognition is unavailable right now. Try again in a minute.");
     }
     console.error("[identify] unexpected", error);
     return jsonError(500, "INTERNAL_ERROR", "Something went wrong on our side. Try again.");
